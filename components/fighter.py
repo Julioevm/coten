@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from actions import EnergyAction
 import color
+import visual_effects
 from render_order import RenderOrder
 from utils import triangular_dist
 
@@ -117,12 +118,30 @@ class Fighter():
 
         self.hp = new_hp_value
 
+        if amount_recovered > 0:
+            visual_effects.spawn_heal(
+                self.parent.x,
+                self.parent.y,
+                amount_recovered,
+                on_player=self.parent is self.engine.player,
+            )
+
         return amount_recovered
 
     def take_damage(self, amount: int) -> None:
+        fatal = self.hp - amount <= 0
         self.hp -= amount
+        visual_effects.spawn_hit(
+            self.parent.x,
+            self.parent.y,
+            amount,
+            on_player=self.parent is self.engine.player,
+            bleed=bool(self.bleeds),
+            fatal=fatal,
+        )
 
     def die(self) -> None:
+        death_map_color = self.parent.color
         if self.engine.player is self.parent:
             death_message = "You died!"
             death_message_color = color.player_die
@@ -137,6 +156,13 @@ class Fighter():
         self.parent.is_alive = False
         self.parent.name = f"remains of {self.parent.name}"
         self.parent.render_order = RenderOrder.CORPSE
+
+        visual_effects.spawn_death(
+            self.parent.x,
+            self.parent.y,
+            death_map_color,
+            is_player=self.engine.player is self.parent,
+        )
 
         self.engine.message_log.add_message(death_message, death_message_color)
 

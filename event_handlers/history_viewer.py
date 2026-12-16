@@ -2,6 +2,8 @@ from __future__ import annotations
 from typing import Optional
 import tcod
 from tcod import libtcodpy
+import color
+import ui_theme
 from engine import Engine
 from event_handlers import keys
 from event_handlers.event_handler import EventHandler
@@ -18,23 +20,41 @@ class HistoryViewer(EventHandler):
 
     def on_render(self, console: tcod.console.Console) -> None:
         super().on_render(console)  # Draw the main state as the background.
+        console.rgb["fg"] //= 3
+        console.rgb["bg"] //= 2
 
-        log_console = tcod.console.Console(console.width - 6, console.height - 6)
+        log_console = tcod.console.Console(
+            console.width - 6, console.height - 6, order="F"
+        )
 
-        # Draw a frame with a custom banner title.
-        log_console.draw_frame(0, 0, log_console.width, log_console.height)
-        log_console.print_box(
-            0, 0, log_console.width, 1, "┤Message history├", alignment=libtcodpy.CENTER
+        ui_theme.draw_panel(
+            log_console,
+            0,
+            0,
+            log_console.width,
+            log_console.height,
+            title="Message History",
+            border_color=color.ui_border_bright,
+            title_color=color.ui_accent_bright,
+            bg=color.ui_panel,
+            shadow=False,
         )
 
         # Render the message log using the cursor parameter.
         self.engine.message_log.render_messages(
             log_console,
-            1,
-            1,
-            log_console.width - 2,
-            log_console.height - 2,
+            2,
+            2,
+            log_console.width - 4,
+            log_console.height - 4,
             self.engine.message_log.messages[: self.cursor + 1],
+        )
+        log_console.print(
+            log_console.width // 2,
+            log_console.height - 2,
+            "Arrows to scroll  ·  any other key to return",
+            fg=color.ui_muted,
+            alignment=libtcodpy.CENTER,
         )
         log_console.blit(console, 3, 3)
 

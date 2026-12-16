@@ -1,5 +1,7 @@
 from __future__ import annotations
 import itertools
+import math
+import time
 
 import random
 from typing import Iterable, Iterator, List, Optional, TYPE_CHECKING, Tuple
@@ -273,31 +275,50 @@ class GameMap:
         console.rgb[0 : self.width, 0 : self.height] = self.tiles["light"]
 
     def render_with_light(self, console: Console) -> None:
-        """Render the map with the light effect. Entities with the has_light will generate light."""
+        """Render the map with flickering torchlight and radial dimming."""
         dim_adjustment = 0.4  # Increase this value to decrease the dimming effect
 
         lights = [entity for entity in self.entities if entity.has_light]
+        now = time.monotonic()
 
-        # Calculate the distance from each light object to each tile on the map
-        distances = np.zeros((self.width, self.height, len(lights)))
-        for i, light in enumerate(lights):
-            distances[:, :, i] = np.sqrt(
-                (np.arange(self.width)[:, None] - light.x) ** 2
-                + (np.arange(self.height) - light.y) ** 2
-            )
+        # Each light gets a tiny independent flicker so torches feel alive.
+        flickers = [
+            0.94
+            + 0.045 * math.sin(now * 5.2 + i * 1.7)
+            + 0.025 * math.sin(now * 12.1 + i * 0.9)
+            for i in range(len(lights))
+        ]
 
-        # Calculate the dim factor for each tile based on the distance to the closest light object
-        dim_factor = np.min(distances, axis=2)
-        dim_factor = self.calculate_dim_factor(dim_factor, dim_adjustment)
+        if lights:
+            xs = np.arange(self.width)[:, None]
+            ys = np.arange(self.height)[None, :]
+            dim_factor = np.zeros((self.width, self.height), dtype=np.float32)
+            for i, light in enumerate(lights):
+                distances = np.sqrt((xs - light.x) ** 2 + (ys - light.y) ** 2)
+                factor = self.calculate_dim_factor(distances, dim_adjustment)
+                dim_factor = np.maximum(dim_factor, factor * flickers[i])
+            dim_factor = np.clip(dim_factor, 0.0, 1.0)
+        else:
+            dim_factor = np.ones((self.width, self.height), dtype=np.float32)
 
-        # Apply the dimming effect to the light colors
+        # Apply the dimming effect to the light colors, with a warm flicker
+        # tint so the illuminated area pulses around torches.
         light_colors = self.tiles["light"]
         dimmed_light_colors = np.empty_like(light_colors)
         dimmed_light_colors["ch"] = light_colors["ch"]
+        flicker_tint = 0.95 + 0.05 * math.sin(now * 4.1)
         for color in ["fg", "bg"]:
             dim_factor_reshaped = dim_factor.reshape(self.width, self.height, 1)
-            dimmed_light_colors[color] = (
-                light_colors[color].astype(np.float32) * dim_factor_reshaped
+            channel_scale = np.ones((1, 1, 3), dtype=np.float32)
+            channel_scale[:, :, 0] = flicker_tint
+            channel_scale[:, :, 1] = 0.98 + (flicker_tint - 0.95) * 0.6
+            channel_scale[:, :, 2] = 1.0
+            dimmed_light_colors[color] = np.clip(
+                light_colors[color].astype(np.float32)
+                * dim_factor_reshaped
+                * channel_scale,
+                0,
+                255,
             ).astype(np.uint8)
 
         # Render the dimmed tiles
@@ -317,26 +338,27 @@ class GameMap:
         )
 
         for entity in entities_sorted_for_rendering:
-            # Calculate the distance from the entity to the closest light object
-            distances = np.sqrt(
-                list(
-                    (entity.x - light.x) ** 2 + (entity.y - light.y) ** 2
-                    for light in lights
-                )
-            )
-            distance = np.min(distances)
-
-            entity_dim_factor = self.calculate_dim_factor(distance, dim_adjustment)
+            if lights:
+                factors = []
+                for i, light in enumerate(lights):
+                    distance = math.hypot(entity.x - light.x, entity.y - light.y)
+                    factors.append(
+                        float(self.calculate_dim_factor(distance, dim_adjustment))
+                        * flickers[i]
+                    )
+                entity_dim_factor = min(1.0, max(factors))
+            else:
+                entity_dim_factor = 1.0
 
             # Apply the dim factor to the entity's color
             dimmed_color = tuple(
-                (np.array(entity.color, dtype=np.float32) * entity_dim_factor).astype(
-                    np.uint8
-                )
+                (np.array(entity.color, dtype=np.float32) * entity_dim_factor)
+                .clip(0, 255)
+                .astype(np.uint8)
             )
 
             # Only print entities that are in the FOV
-            if self.visible[entity.x, entity.y]:
+            if self.in_bounds(entity.x, entity.y) and self.visible[entity.x, entity.y]:
                 console.print(entity.x, entity.y, entity.char, fg=dimmed_color)
 
     def calculate_dim_factor(
@@ -372,12 +394,22 @@ class GameMap:
 
 
 def bloodify_tile(x: int, y: int, console: Console) -> None:
-    """Changes the tile at the given (x, y) coordinate to blood."""
-    # Retrieve the current tile values at position (x, y)
+    """Overlay a dark crimson stain on a tile, keeping it readable as ASCII."""
     char, fg, bg = console.rgb[x, y]
 
-    # Blend the existing bg color with red
-    red_bg = (min(bg[0] * 1.5, 255), bg[1] * 0.7, bg[2] * 0.7)
+    red_bg = (
+        min(255, int(bg[0] * 0.55 + 88)),
+        int(bg[1] * 0.32 + 8),
+        int(bg[2] * 0.36 + 12),
+    )
+    red_fg = (
+        min(255, int(fg[0] * 0.45 + 128)),
+        int(fg[1] * 0.25 + 16),
+        int(fg[2] * 0.25 + 20),
+    )
+    # Turn floor-like glyphs into blood spatter, leaving doors/stairs intact.
+    blood_char = char
+    if char in (ord(" "), ord("."), ord("·"), ord(",")):
+        blood_char = ord(",")
 
-    # Set the new background color, keeping the char and fg color the same
-    console.rgb[x, y] = (char, fg, red_bg)
+    console.rgb[x, y] = (blood_char, red_fg, red_bg)

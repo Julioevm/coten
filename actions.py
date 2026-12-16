@@ -5,6 +5,7 @@ from typing import Optional, Tuple, TYPE_CHECKING
 
 import color
 import tile_types
+import visual_effects
 from entity import Actor
 from exceptions import Impossible
 from global_vars import HIT_CHANCE_BASE
@@ -92,6 +93,9 @@ class PickupAction(EnergyAction):
                 if len(inventory.items) >= inventory.capacity:
                     raise Impossible("Your inventory is full.")
 
+                visual_effects.spawn_sparkle(
+                    item.x, item.y, color.ui_gold, count=7, radius=2.4
+                )
                 self.engine.game_map.entities.remove(item)
                 item.parent = self.entity.inventory
                 inventory.items.append(item)
@@ -258,13 +262,25 @@ class MeleeAction(ActionWithDirection):
             self.engine.message_log.add_message(
                 f"{attack_desc} but misses.", attack_color
             )
+            visual_effects.spawn_miss(
+                target.x, target.y, on_player=target is self.engine.player
+            )
             return
 
         if damage > 0:
             self.engine.message_log.add_message(
                 f"{attack_desc} for {damage} hit points.", attack_color
             )
+            fatal = target.fighter.hp - damage <= 0
             target.fighter.hp -= damage
+            visual_effects.spawn_hit(
+                target.x,
+                target.y,
+                damage,
+                on_player=target is self.engine.player,
+                bleed=bool(target.fighter.bleeds),
+                fatal=fatal,
+            )
 
             # Check if the entity has status effects that can trigger on attack, and apply them.
             if self.entity.status.status_effects:
@@ -277,6 +293,9 @@ class MeleeAction(ActionWithDirection):
         else:
             self.engine.message_log.add_message(
                 f"{attack_desc} but does no damage.", attack_color
+            )
+            visual_effects.spawn_miss(
+                target.x, target.y, on_player=target is self.engine.player
             )
 
 
@@ -323,13 +342,25 @@ class RangedAttackAction(ActionWithRangedTarget):
             self.engine.message_log.add_message(
                 f"{attack_desc} but misses.", attack_color
             )
+            visual_effects.spawn_miss(
+                target.x, target.y, on_player=target is self.engine.player
+            )
             return
 
         if damage > 0:
             self.engine.message_log.add_message(
                 f"{attack_desc} for {damage} hit points.", attack_color
             )
+            fatal = target.fighter.hp - damage <= 0
             target.fighter.hp -= damage
+            visual_effects.spawn_hit(
+                target.x,
+                target.y,
+                damage,
+                on_player=target is self.engine.player,
+                bleed=bool(target.fighter.bleeds),
+                fatal=fatal,
+            )
 
             # Check if the entity has status effects that can trigger on attack, and apply them.
             if self.entity.status.status_effects:
@@ -342,6 +373,9 @@ class RangedAttackAction(ActionWithRangedTarget):
         else:
             self.engine.message_log.add_message(
                 f"{attack_desc} but does no damage.", attack_color
+            )
+            visual_effects.spawn_miss(
+                target.x, target.y, on_player=target is self.engine.player
             )
 
 
@@ -382,19 +416,34 @@ class PounceAction(ActionWithRangedTarget):
             self.engine.message_log.add_message(
                 f"{attack_desc} but misses.", attack_color
             )
+            visual_effects.spawn_miss(
+                target.x, target.y, on_player=target is self.engine.player
+            )
             return
 
         if damage > 0:
             self.engine.message_log.add_message(
                 f"{attack_desc} for {damage} hit points.", attack_color
             )
+            fatal = target.fighter.hp - damage <= 0
             target.fighter.hp -= damage
+            visual_effects.spawn_hit(
+                target.x,
+                target.y,
+                damage,
+                on_player=target is self.engine.player,
+                bleed=bool(target.fighter.bleeds),
+                fatal=fatal,
+            )
 
             if target.fighter.bleeds:
                 set_bloody_tiles(self.engine, target)
         else:
             self.engine.message_log.add_message(
                 f"{attack_desc} but does no damage.", attack_color
+            )
+            visual_effects.spawn_miss(
+                target.x, target.y, on_player=target is self.engine.player
             )
 
 
@@ -449,6 +498,9 @@ class OpenDoorAction(ActionWithDirection):
         if self.engine.game_map.tiles[self.dx, self.dy] == tile_types.closed_door:
             self.engine.game_map.tiles[self.dx, self.dy] = tile_types.open_door
             self.engine.message_log.add_message("You opened the door.")
+            visual_effects.spawn_sparkle(
+                self.dx, self.dy, color.ui_accent_bright, count=5, radius=2.0
+            )
         else:
             raise Impossible("The door is already open!")
 

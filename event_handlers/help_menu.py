@@ -3,6 +3,7 @@ from typing import Optional
 import tcod
 from tcod import libtcodpy
 import color
+import ui_theme
 from engine import Engine
 from event_handlers import keys
 from event_handlers.event_handler import EventHandler
@@ -44,21 +45,46 @@ class HelpMenu(EventHandler):
     def print_help_text(self, console: tcod.console.Console) -> None:
         y = 2
         for text in self.help_text:
-            console.print(x=2, y=y, string=text, fg=color.white)
+            if text == "Controls:":
+                fg = color.ui_accent_bright
+            elif text.startswith(("Castle", "You are", "evil", "To that", "the top")):
+                fg = color.ui_muted
+            else:
+                fg = color.ui_text
+            console.print(x=2, y=y, string=text, fg=fg)
             y += 1
 
     def on_render(self, console: tcod.console.Console) -> None:
         super().on_render(console)  # Draw the main state as the background.
+        # Dim the game behind the help window.
+        console.rgb["fg"] //= 3
+        console.rgb["bg"] //= 2
 
-        help_console = tcod.console.Console(console.width - 6, console.height - 6)
+        help_console = tcod.console.Console(
+            console.width - 6, console.height - 6, order="F"
+        )
 
-        # Draw a frame with a custom banner title.
-        help_console.draw_frame(0, 0, help_console.width, help_console.height)
-        help_console.print_box(
-            0, 0, help_console.width, 1, "┤Help├", alignment=libtcodpy.CENTER
+        ui_theme.draw_panel(
+            help_console,
+            0,
+            0,
+            help_console.width,
+            help_console.height,
+            title="Help",
+            border_color=color.ui_border_bright,
+            title_color=color.ui_accent_bright,
+            bg=color.ui_panel,
+            shadow=False,
         )
 
         self.print_help_text(help_console)
+        help_console.print(
+            help_console.width // 2,
+            help_console.height - 2,
+            "Press any key to return",
+            fg=color.ui_muted,
+            alignment=libtcodpy.CENTER,
+        )
         help_console.blit(console, 3, 3)
 
     def ev_keydown(self, event: tcod.event.KeyDown) -> Optional[MainGameEventHandler]:

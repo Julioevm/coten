@@ -25,6 +25,7 @@ def main() -> None:
     """Main startup function."""
     screen_width = 80
     screen_height = 50
+    frame_time = 1 / 30  # Keep animations alive while waiting for input.
 
     # This tries to open the file bundled in the executable or the current directory
     try:
@@ -72,7 +73,7 @@ def main() -> None:
                 console.get_context().present(root_console)
 
                 try:
-                    for event in tcod.event.wait():
+                    for event in tcod.event.wait(timeout=frame_time):
                         context.convert_event(event)
                         handler = handler.handle_events(event)
                 except Exception:  # Handle exceptions in game.

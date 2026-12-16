@@ -33,104 +33,105 @@ def new_tile(
     return np.array((walkable, transparent, dark, light), dtype=tile_dt)
 
 
-# SHROUD represents unexplored, unseen tiles
-SHROUD = np.array((ord(" "), (255, 255, 255), (0, 0, 0)), dtype=graphic_dt)
+# SHROUD represents unexplored, unseen tiles. Keep it nearly black so the
+# explored map stands out with a strong silhouette.
+SHROUD = np.array((ord(" "), (255, 255, 255), (4, 4, 9)), dtype=graphic_dt)
 
 unknown = new_tile(
     walkable=False,
     transparent=False,
-    dark=(ord("?"), (255, 255, 255), (22, 24, 43)),
-    light=(ord("?"), (255, 255, 255), (50, 50, 100)),
+    dark=(ord("?"), (92, 88, 128), (14, 13, 24)),
+    light=(ord("?"), (188, 182, 232), (40, 38, 68)),
 )
 floor = new_tile(
     walkable=True,
     transparent=True,
-    dark=(ord(" "), (255, 255, 255), (22, 24, 43)),
-    light=(ord(" "), (255, 255, 255), (50, 50, 100)),
+    dark=(ord("·"), (66, 68, 102), (14, 14, 26)),
+    light=(ord("·"), (152, 160, 214), (42, 44, 80)),
 )
 wall = new_tile(
     walkable=False,
     transparent=False,
-    dark=(ord(" "), (255, 255, 255), (31, 32, 45)),
-    light=(ord(" "), (255, 255, 255), (70, 70, 100)),
+    dark=(ord("#"), (56, 52, 86), (10, 10, 18)),
+    light=(ord("#"), (136, 128, 188), (29, 29, 56)),
 )
 arch = new_tile(
     walkable=True,
     transparent=True,
-    dark=(ord("π"), (31, 32, 45), (22, 24, 43)),
-    light=(ord("π"), (70, 70, 100), (50, 50, 100)),
+    dark=(ord("π"), (74, 66, 110), (10, 10, 18)),
+    light=(ord("π"), (176, 154, 226), (29, 29, 56)),
 )
 pillar = new_tile(
     walkable=False,
     transparent=False,
-    dark=(ord("o"), (31, 32, 45), (22, 24, 43)),
-    light=(ord("o"), (70, 70, 100), (50, 50, 100)),
+    dark=(ord("O"), (74, 68, 108), (14, 14, 26)),
+    light=(ord("O"), (186, 176, 232), (42, 44, 80)),
 )
 fence = new_tile(
     walkable=False,
     transparent=True,
-    dark=(ord("#"), (31, 32, 45), (22, 24, 43)),
-    light=(ord("#"), (70, 70, 100), (50, 50, 100)),
+    dark=(ord("#"), (94, 74, 54), (14, 14, 26)),
+    light=(ord("#"), (208, 166, 114), (42, 44, 80)),
 )
 closed_door = new_tile(
     walkable=False,
     transparent=False,
-    dark=(ord("+"), (120, 120, 120), (31, 32, 45)),
-    light=(ord("+"), (255, 255, 255), (70, 70, 100)),
+    dark=(ord("+"), (148, 110, 64), (20, 16, 20)),
+    light=(ord("+"), (255, 206, 118), (58, 44, 34)),
 )
 open_door = new_tile(
     walkable=True,
     transparent=True,
-    dark=(ord("-"), (120, 120, 120), (22, 24, 43)),
-    light=(ord("-"), (255, 255, 255), (50, 50, 100)),
+    dark=(ord("-"), (110, 84, 54), (14, 14, 26)),
+    light=(ord("-"), (216, 174, 104), (42, 44, 80)),
 )
 down_stairs = new_tile(
     walkable=True,
     transparent=True,
-    dark=(ord(">"), (120, 120, 120), (22, 24, 43)),
-    light=(ord(">"), (255, 255, 255), (50, 50, 100)),
+    dark=(ord(">"), (152, 132, 72), (14, 14, 26)),
+    light=(ord(">"), (255, 226, 124), (42, 44, 80)),
 )
 up_stairs = new_tile(
     walkable=True,
     transparent=True,
-    dark=(ord("<"), (120, 120, 120), (22, 24, 43)),
-    light=(ord("<"), (255, 255, 255), (50, 50, 100)),
+    dark=(ord("<"), (80, 150, 160), (14, 14, 26)),
+    light=(ord("<"), (140, 245, 255), (42, 44, 80)),
 )
 dirt_floor = new_tile(
     walkable=True,
     transparent=True,
-    dark=(ord(" "), (255, 255, 255), (93, 82, 32)),
-    light=(ord(" "), (255, 255, 255), (200, 180, 50)),
+    dark=(ord(","), (112, 94, 52), (28, 22, 12)),
+    light=(ord(","), (226, 196, 104), (74, 62, 30)),
 )
 cave_wall = new_tile(
     walkable=False,
     transparent=False,
-    dark=(ord(" "), (255, 255, 255), (58, 49, 26)),
-    light=(ord(" "), (255, 255, 255), (130, 110, 50)),
+    dark=(ord("#"), (80, 66, 38), (22, 18, 10)),
+    light=(ord("#"), (186, 160, 94), (58, 48, 22)),
 )
 cave_down_stairs = new_tile(
     walkable=True,
     transparent=True,
-    dark=(ord(">"), (0, 0, 100), (93, 82, 32)),
-    light=(ord(">"), (255, 255, 255), (200, 180, 50)),
+    dark=(ord(">"), (152, 132, 72), (28, 22, 12)),
+    light=(ord(">"), (255, 226, 124), (74, 62, 30)),
 )
 cave_up_stairs = new_tile(
     walkable=True,
     transparent=True,
-    dark=(ord("<"), (0, 0, 100), (93, 82, 32)),
-    light=(ord("<"), (255, 255, 255), (200, 180, 50)),
+    dark=(ord("<"), (80, 150, 160), (28, 22, 12)),
+    light=(ord("<"), (140, 245, 255), (74, 62, 30)),
 )
 red = new_tile(
     walkable=True,
     transparent=True,
-    dark=(ord(" "), (255, 255, 255), (82, 24, 50)),
-    light=(ord(" "), (255, 255, 255), (100, 50, 50)),
+    dark=(ord("·"), (128, 50, 72), (30, 10, 18)),
+    light=(ord("·"), (255, 132, 152), (88, 26, 42)),
 )
 blue = new_tile(
     walkable=False,
     transparent=True,
-    dark=(ord(" "), (255, 255, 255), (50, 50, 83)),
-    light=(ord("X"), (255, 255, 255), (50, 50, 100)),
+    dark=(ord("X"), (80, 90, 140), (16, 18, 40)),
+    light=(ord("X"), (176, 206, 255), (36, 44, 96)),
 )
 
 

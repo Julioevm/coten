@@ -1,6 +1,7 @@
 from typing import Optional
 import tcod
 import color
+import ui_theme
 from event_handlers.ask_user_event_handler import AskUserEventHandler
 from event_handlers.base_event_handler import ActionOrHandler
 
@@ -16,35 +17,52 @@ class LevelUpEventHandler(AskUserEventHandler):
         else:
             x = 0
 
-        console.draw_frame(
+        width = 46
+        height = 10
+        ui_theme.draw_panel(
+            console,
             x=x,
             y=0,
-            width=35,
-            height=8,
+            width=width,
+            height=height,
             title=self.TITLE,
-            clear=True,
-            fg=(255, 255, 255),
-            bg=(0, 0, 0),
+            border_color=color.ui_border_bright,
+            title_color=color.ui_accent_bright,
+            bg=color.ui_panel,
         )
 
-        console.print(x=x + 1, y=1, string="Congratulations! You level up!")
-        console.print(x=x + 1, y=2, string="Select an attribute to increase.")
+        console.print(
+            x=x + 2, y=1, string="Congratulations! You level up!", fg=color.ui_accent_bright
+        )
+        console.print(
+            x=x + 2, y=2, string="Select an attribute to increase.", fg=color.ui_text
+        )
 
-        console.print(
-            x=x + 1,
-            y=4,
-            string=f"a) Constitution (+20 HP, from {self.engine.player.fighter.max_hp})",
-        )
-        console.print(
-            x=x + 1,
-            y=5,
-            string=f"b) Strength (+1 attack, from {self.engine.player.fighter.power})",
-        )
-        console.print(
-            x=x + 1,
-            y=6,
-            string=f"c) Agility (+1 defense, from {self.engine.player.fighter.defense})",
-        )
+        options = [
+            (
+                "a",
+                f"Constitution (+20 HP, from {self.engine.player.fighter.max_hp})",
+            ),
+            (
+                "b",
+                f"Strength (+1 attack, from {self.engine.player.fighter.power})",
+            ),
+            (
+                "c",
+                f"Agility (+1 defense, from {self.engine.player.fighter.defense})",
+            ),
+        ]
+        for i, (key, label) in enumerate(options):
+            ui_theme.print_key_hint(
+                console,
+                x + 2,
+                4 + i,
+                key,
+                label,
+                key_color=color.ui_accent_bright,
+                text_color=color.ui_text,
+                bracket_color=color.ui_border_bright,
+            )
 
     def ev_keydown(self, event: tcod.event.KeyDown) -> Optional[ActionOrHandler]:
         player = self.engine.player

@@ -28,12 +28,34 @@ welcome_text = (0x20, 0xA0, 0xFF)
 health_recovered = (0x0, 0xFF, 0x0)
 
 hp_bar_text = white
-hp_bar_filled = (0x0, 0x60, 0x0)
-hp_bar_empty = (0x40, 0x10, 0x10)
+hp_bar_filled = (0xB4, 0x24, 0x3C)
+hp_bar_empty = (0x26, 0x0C, 0x18)
 
 exp_bar_text = white
-exp_bar_filled = (0xB2, 0x8F, 0x0)
-exp_bar_empty = (0x40, 0x10, 0x10)
+exp_bar_filled = (0xE0, 0xAA, 0x38)
+exp_bar_empty = (0x26, 0x1C, 0x0C)
 
-menu_title = (0xE6, 00, 00)
+menu_title = (0xE6, 0x18, 0x20)
 menu_text = white
+
+# Presentation / UI palette
+ui_bg = (9, 8, 17)
+ui_panel = (16, 14, 29)
+ui_panel_light = (25, 22, 44)
+ui_shadow = (3, 3, 8)
+ui_border = (88, 72, 138)
+ui_border_bright = (150, 126, 216)
+ui_accent = (226, 170, 88)
+ui_accent_bright = (255, 222, 142)
+ui_gold = (242, 198, 102)
+ui_crimson = (176, 28, 48)
+ui_crimson_bright = (255, 92, 104)
+ui_cyan = (96, 214, 255)
+ui_green = (112, 230, 140)
+ui_muted = (126, 120, 158)
+ui_text = (232, 228, 248)
+ui_selection_bg = (50, 34, 86)
+ui_selection_fg = (255, 236, 176)
+hud_bg = (12, 11, 23)
+hud_text = (214, 210, 238)
+potion_icon = (188, 108, 255)

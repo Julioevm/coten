@@ -1,3 +1,4 @@
+import time
 from typing import Callable, Optional, Tuple
 
 import tcod
@@ -8,6 +9,7 @@ from event_handlers.ask_user_event_handler import AskUserEventHandler
 from event_handlers.base_event_handler import ActionOrHandler
 from event_handlers.main_game_event_handler import MainGameEventHandler
 import color
+import ui_theme
 
 
 class SelectIndexHandler(AskUserEventHandler):
@@ -26,11 +28,16 @@ class SelectIndexHandler(AskUserEventHandler):
             engine.mouse_location = player.x, player.y
 
     def on_render(self, console: tcod.console.Console) -> None:
-        """Highlight the tile under the cursor."""
+        """Highlight the tile under the cursor with a pulsing accent."""
         super().on_render(console)
         x, y = self.engine.mouse_location
-        console.rgb["bg"][x, y] = color.white
-        console.rgb["fg"][x, y] = color.black
+        if 0 <= x < self.engine.game_map.width and 0 <= y < self.engine.game_map.height:
+            now = time.monotonic()
+            highlight = ui_theme.wave_color(
+                (255, 240, 190), (255, 190, 90), now, speed=6.0
+            )
+            console.rgb["bg"][x, y] = highlight
+            console.rgb["fg"][x, y] = color.black
 
     def ev_keydown(self, event: tcod.event.KeyDown) -> Optional[ActionOrHandler]:
         """Check for key movement or confirmation keys."""
@@ -114,6 +121,9 @@ class AreaRangedAttackHandler(SelectIndexHandler):
         super().on_render(console)
 
         x, y = self.engine.mouse_location
+        now = time.monotonic()
+        map_width = self.engine.game_map.width
+        map_height = self.engine.game_map.height
 
         # Get the range of tiles to highlight
         start_x = x - self.radius
@@ -121,17 +131,23 @@ class AreaRangedAttackHandler(SelectIndexHandler):
         end_x = x + self.radius + 1
         end_y = y + self.radius + 1
 
-        # Highlight the individual tiles within the radius
+        tint = ui_theme.wave_color(
+            (196, 34, 54), (255, 120, 80), now, speed=5.0
+        )
+        # Highlight the individual tiles within the radius with a blended tint.
         for tile_x in range(start_x, end_x):
             for tile_y in range(start_y, end_y):
-                # Check if the tile is within the circular radius
+                if not (0 <= tile_x < map_width and 0 <= tile_y < map_height):
+                    continue
                 if (tile_x - x) ** 2 + (tile_y - y) ** 2 <= self.radius**2:
-                    console.rgb["bg"][tile_x, tile_y] = color.red
+                    ui_theme.blend_cell_bg(console, tile_x, tile_y, tint, 0.42)
 
-        # Mark the center tile with a special character or color
-        center_mark_char = "+"  # Choose a character that stands out
-        center_mark_color = color.yellow  # Choose a bright color for the center mark
-        console.print(x, y, center_mark_char, fg=center_mark_color)
+        # Mark the center tile with a pulsing glyph.
+        if 0 <= x < map_width and 0 <= y < map_height:
+            center_mark_color = ui_theme.wave_color(
+                color.ui_accent_bright, (255, 255, 255), now, speed=7.0
+            )
+            console.print(x, y, "+", fg=center_mark_color, bg=tint)
 
     def on_index_selected(self, x: int, y: int) -> Optional[Action]:
         return self.callback((x, y))

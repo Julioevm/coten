@@ -1,7 +1,12 @@
 """Rendering utility functions."""
 from __future__ import annotations
 
+import math
+import time
 from typing import TYPE_CHECKING, Tuple
+
+import color
+import ui_theme
 
 if TYPE_CHECKING:
     from tcod.console import Console
@@ -31,51 +36,81 @@ def render_bar(
     x: int,
     y: int,
     label: str = "",
+    *,
+    pulse: bool = False,
 ) -> None:
-    """
-    Renders a progress bar on the console.
+    """Render a glowing ASCII progress bar with a centred numeric label."""
+    if total_width <= 0:
+        return
+    safe_max = max(1, maximum_value)
+    fraction = max(0.0, min(1.0, current_value / safe_max))
+    bar_width = int(fraction * total_width)
 
-        Parameters:
-        console (Console): The console object where the bar will be rendered.
-        current_value (int): The current value represented by the bar.
-        maximum_value (int): The maximum value the bar can represent.
-        total_width (int): The total width of the bar in characters.
-        bar_color: The color of the filled portion of the bar.
-        empty_bar_color: The color of the empty portion of the bar.
-        text_color: The color of the text that will be displayed.
-        x (int): The x-coordinate on the console where the bar starts.
-        y (int): The y-coordinate on the console where the bar starts.
-        label (str, optional): A label displayed before the bar values. Defaults to an empty string.
-    """
-    bar_width = int(float(current_value) / maximum_value * total_width)
+    pulse_factor = 1.0
+    if pulse:
+        pulse_factor = 1.0 + 0.16 * math.sin(time.monotonic() * 8.0)
 
-    # Draw the background (empty bar)
-    console.draw_rect(x=x, y=y, width=total_width, height=1, ch=1, bg=empty_bar_color)
+    for i in range(total_width):
+        cell_x = x + i
+        if 0 <= cell_x < console.width and 0 <= y < console.height:
+            if i < bar_width:
+                t = i / max(1, total_width - 1)
+                fill = ui_theme.lerp_color(
+                    ui_theme.darken(bar_color, 0.68), bar_color, t
+                )
+                if pulse:
+                    fill = ui_theme.brighten(fill, pulse_factor)
+                if i == bar_width - 1:
+                    fill = ui_theme.brighten(fill, 1.16)
+                console.rgb[cell_x, y] = (
+                    ord("█"),
+                    fill,
+                    ui_theme.darken(bar_color, 0.24),
+                )
+            else:
+                console.rgb[cell_x, y] = (
+                    ord("░"),
+                    ui_theme.darken(bar_color, 0.42),
+                    empty_bar_color,
+                )
 
-    # Draw the bar on top
-    if bar_width > 0:
-        console.draw_rect(x=x, y=y, width=bar_width, height=1, ch=1, bg=bar_color)
-
-    # Print the text with the values
-    console.print(
-        x=x + 1, y=y, string=f"{label}: {current_value}/{maximum_value}", fg=text_color
+    text = (
+        f"{label}: {current_value}/{maximum_value}"
+        if label
+        else f"{current_value}/{maximum_value}"
     )
+    offset = max(0, (total_width - len(text)) // 2)
+    console.print(x=x + offset, y=y, string=text, fg=text_color)
 
 
 def render_dungeon_level(
     console: Console, name: str, dungeon_level: int, location: Tuple[int, int]
 ) -> None:
-    """
-    Render the level the player is currently on, at the given location.
-    """
+    """Render the current area and floor with a small accent marker."""
     x, y = location
-
-    console.print(x=x, y=y, string=f"{name} floor: {dungeon_level}")
+    console.print(x=x, y=y, string="»", fg=color.ui_border_bright)
+    console.print(
+        x=x + 2,
+        y=y,
+        string=f"{name}: Floor {dungeon_level}",
+        fg=color.ui_accent_bright,
+    )
 
 
 def render_potions(console: Console, location: Tuple[int, int], potions: int) -> None:
     x, y = location
-    console.print(x=x, y=y, string=f"Potions: {potions}")
+    console.print(x=x, y=y, string="!", fg=color.potion_icon)
+    console.print(
+        x=x + 2, y=y, string=f"Potions: {potions}", fg=color.hud_text
+    )
+
+
+def render_turn_counter(
+    console: Console, location: Tuple[int, int], turn: int
+) -> None:
+    x, y = location
+    console.print(x=x, y=y, string="Turn:", fg=color.ui_muted)
+    console.print(x=x + 6, y=y, string=str(turn), fg=color.ui_text)
 
 
 def render_names_at_mouse_location(
@@ -86,5 +121,10 @@ def render_names_at_mouse_location(
     names_at_mouse_location = get_names_at_location(
         x=mouse_x, y=mouse_y, game_map=engine.game_map
     )
-
-    console.print(x=x, y=y, string=names_at_mouse_location)
+    if names_at_mouse_location:
+        console.print(
+            x=x,
+            y=y,
+            string=f"» {names_at_mouse_location}",
+            fg=color.ui_accent_bright,
+        )

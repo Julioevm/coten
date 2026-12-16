@@ -2,6 +2,8 @@ from typing import Optional
 import tcod
 from actions import SpawnEnemiesAction
 import actor_factories
+import color
+import ui_theme
 from event_handlers.ask_user_event_handler import AskUserEventHandler
 
 from event_handlers.base_event_handler import ActionOrHandler
@@ -21,26 +23,34 @@ class DebugMenuEventHandler(AskUserEventHandler):
         super().on_render(console)
 
         height = len(self.debug_options) + 2
-        width = max(len(option) for option in self.debug_options) + 6
+        width = max(len(option) for option in self.debug_options) + 8
 
         x = console.width // 2 - width // 2
         y = console.height // 2 - height // 2
 
-        console.draw_frame(
+        ui_theme.draw_panel(
+            console,
             x=x,
             y=y,
             width=width,
             height=height,
             title=self.TITLE,
-            clear=True,
-            fg=(255, 255, 255),
-            bg=(0, 0, 0),
+            border_color=color.ui_border_bright,
+            title_color=color.ui_accent_bright,
+            bg=color.ui_panel,
         )
 
         for i, option in enumerate(self.debug_options):
             option_key = chr(ord("a") + i)
-            option_string = f"({option_key}) {option}"
-            console.print(x + 1, y + i + 1, option_string)
+            ui_theme.print_key_hint(
+                console,
+                x + 2,
+                y + i + 1,
+                option_key,
+                option,
+                key_color=color.ui_accent_bright,
+                text_color=color.ui_text,
+            )
 
     def ev_keydown(self, event: tcod.event.KeyDown) -> Optional[ActionOrHandler]:
         key = event.sym
@@ -51,7 +61,7 @@ class DebugMenuEventHandler(AskUserEventHandler):
                 return self.reveal_map()
             if index == 1:  # Heal Player option
                 self.heal()
-            if index == 2:
+            if index == 2:  # Spawn bats
                 self.spawn_bats()
             # Add more index checks here if you add more debug options
         return super().ev_keydown(event)

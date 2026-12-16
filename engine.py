@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import lzma
+import math
 import pickle
 from typing import TYPE_CHECKING, Callable
 
@@ -14,6 +15,8 @@ from global_vars import ACTION_DELAY
 import render_functions
 import time
 import console
+import ui_theme
+import visual_effects
 from message_log import MessageLog
 from turn_manager import TurnManager
 
@@ -109,8 +112,81 @@ class Engine:
 
     def render(self, console: Console) -> None:
         self.game_map.render(console)
+        # Combat sparks, floating numbers and screen impact effects.
+        visual_effects.render_world(console, self.game_map.width, self.game_map.height)
+        visual_effects.apply_screen_fx(
+            console, min(self.game_map.width, console.width), min(self.game_map.height, console.height)
+        )
 
-        self.message_log.render(console=console, x=21, y=45, width=40, height=5)
+        map_height = self.game_map.height
+        divider_y = map_height
+        context_y = map_height + 1
+        hud_top = map_height + 2
+
+        # Decorative map/HUD divider with the current floor title.
+        if divider_y < console.height:
+            ui_theme.draw_rule(
+                console,
+                divider_y,
+                title=f"{self.game_map.name}  ·  Floor {self.game_world.current_floor}",
+                fg=color.ui_border,
+                title_fg=color.ui_accent_bright,
+                bg=color.hud_bg,
+            )
+
+        # Hover / status strip just above the HUD panels.
+        if context_y < console.height:
+            console.draw_rect(
+                0, context_y, console.width, 1, ch=ord(" "), bg=color.hud_bg
+            )
+            render_functions.render_names_at_mouse_location(
+                console=console, x=1, y=context_y, engine=self
+            )
+            active_statuses = getattr(self.player.status, "active_status_effects", [])
+            if active_statuses:
+                status_text = "  ".join(
+                    f"{effect.name}[{effect.duration}]" for effect in active_statuses
+                )
+                console.print(
+                    console.width - 1,
+                    context_y,
+                    f"Status: {status_text} ",
+                    fg=color.ui_cyan,
+                    alignment=libtcodpy.RIGHT,
+                )
+
+        if hud_top >= console.height:
+            return
+        hud_height = console.height - hud_top
+        left_width = 23
+
+        # Panel backgrounds.
+        console.draw_rect(
+            0, hud_top, left_width, hud_height, ch=ord(" "), bg=color.hud_bg
+        )
+        console.draw_rect(
+            left_width + 1,
+            hud_top,
+            console.width - left_width - 1,
+            hud_height,
+            ch=ord(" "),
+            bg=color.hud_bg,
+        )
+        # Vertical separator between the status panel and the message log.
+        for row_y in range(hud_top, console.height):
+            console.print(
+                left_width, row_y, "│", fg=color.ui_border, bg=color.hud_bg
+            )
+
+        hp_fraction = self.player.fighter.hp / max(1, self.player.fighter.max_hp)
+        hp_pulse = hp_fraction <= 0.3 and self.player.is_alive
+        pulse_time = time.monotonic()
+        heart_color = color.hp_bar_filled
+        if hp_pulse:
+            heart_color = ui_theme.brighten(
+                color.hp_bar_filled, 1.0 + 0.25 * math.sin(pulse_time * 8.0)
+            )
+        console.print(0, hud_top, "♥", fg=heart_color, bg=color.hud_bg)
 
         # HP Bar
         render_functions.render_bar(
@@ -121,40 +197,55 @@ class Engine:
             bar_color=color.hp_bar_filled,
             empty_bar_color=color.hp_bar_empty,
             text_color=color.hp_bar_text,
-            x=0,
-            y=45,
+            x=2,
+            y=hud_top,
             label="HP",
+            pulse=hp_pulse,
         )
 
         # XP bar
+        console.print(
+            0, hud_top + 1, "*", fg=color.exp_bar_filled, bg=color.hud_bg
+        )
         render_functions.render_bar(
             console=console,
             current_value=self.player.level.current_xp,
             maximum_value=self.player.level.experience_to_next_level,
             total_width=20,
-            x=0,
-            y=46,
+            x=2,
+            y=hud_top + 1,
             bar_color=color.exp_bar_filled,
             empty_bar_color=color.exp_bar_empty,
             text_color=color.exp_bar_text,
             label="EXP",
         )
 
-        render_functions.render_dungeon_level(
-            console=console,
-            name=self.game_map.name,
-            dungeon_level=self.game_world.current_floor,
-            location=(0, 47),
-        )
+        if hud_top + 2 < console.height:
+            render_functions.render_dungeon_level(
+                console=console,
+                name=self.game_map.name,
+                dungeon_level=self.game_world.current_floor,
+                location=(1, hud_top + 2),
+            )
+        if hud_top + 3 < console.height:
+            render_functions.render_potions(
+                console=console,
+                location=(1, hud_top + 3),
+                potions=len(self.player.inventory.healing_items),
+            )
+        if hud_top + 4 < console.height:
+            render_functions.render_turn_counter(
+                console=console,
+                location=(1, hud_top + 4),
+                turn=self.current_turn,
+            )
 
-        render_functions.render_potions(
+        self.message_log.render(
             console=console,
-            location=(0, 48),
-            potions=len(self.player.inventory.healing_items),
-        )
-
-        render_functions.render_names_at_mouse_location(
-            console=console, x=21, y=44, engine=self
+            x=left_width + 2,
+            y=hud_top,
+            width=console.width - left_width - 3,
+            height=hud_height,
         )
 
     def save_as(self, filename: str) -> None:

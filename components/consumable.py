@@ -5,6 +5,7 @@ from typing import Optional, TYPE_CHECKING
 from actions import ItemAction
 import color
 import components.inventory
+import visual_effects
 from components.base_component import BaseComponent
 from event_handlers.select_index_handler import (
     AreaRangedAttackHandler,
@@ -68,6 +69,7 @@ class DefenseBoostConsumable(Consumable):
         if consumer.fighter:
             # Apply the defense boost
             consumer.fighter.defense_boost += self.amount
+            visual_effects.spawn_buff(consumer.x, consumer.y, color.defense_boost)
             self.engine.message_log.add_message(
                 f"You use the {self.parent.name}, and your defense increases by {self.amount} for {self.duration} turns!",
                 color.defense_boost,
@@ -100,6 +102,7 @@ class PowerBoostConsumable(Consumable):
         if consumer.fighter:
             # Apply the power boost
             consumer.fighter.power_boost += self.amount
+            visual_effects.spawn_buff(consumer.x, consumer.y, color.power_boost)
             self.engine.message_log.add_message(
                 f"You use the {self.parent.name}, and your power increases by {self.amount} for {self.duration} turns!",
                 color.power_boost,
@@ -166,6 +169,9 @@ class AOEDamageConsumable(Consumable):
                 actor.fighter.take_damage(self.damage)
                 targets_hit = True
 
+        visual_effects.spawn_explosion(
+            target_xy[0], target_xy[1], self.radius, (255, 130, 50)
+        )
         if self.needs_target and not targets_hit:
             raise Impossible("There are no targets in the radius.")
         self.consume()
@@ -192,6 +198,11 @@ class LightningDamageConsumable(Consumable):
         if target:
             self.engine.message_log.add_message(
                 f"A lighting bolt strikes the {target.name} with a loud thunder, for {self.damage} damage!"
+            )
+            visual_effects.spawn_bolt(
+                (consumer.x, consumer.y),
+                (target.x, target.y),
+                color.ui_cyan,
             )
             target.fighter.take_damage(self.damage)
             self.consume()
@@ -227,6 +238,7 @@ class ConfusionConsumable(Consumable):
             f"The eyes of the {target.name} look vacant, as it starts to stumble around!",
             color.status_effect_applied,
         )
+        visual_effects.spawn_confusion(target.x, target.y)
         Confused(self.number_of_turns).apply(consumer, target)
         self.consume()
 
@@ -235,4 +247,8 @@ class MapRevealingConsumable(Consumable):
     def activate(self, action: ItemAction) -> None:
         self.engine.message_log.add_message("The map reveals the layout of this floor!")
         self.engine.game_map.reveal_map()
+        visual_effects.trigger_flash((210, 180, 90), 0.22, 0.35)
+        visual_effects.spawn_sparkle(
+            action.entity.x, action.entity.y, color.ui_gold, count=18, radius=5.0
+        )
         self.consume()

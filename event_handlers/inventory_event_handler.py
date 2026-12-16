@@ -6,6 +6,7 @@ from equipment_types import EquipmentType
 from event_handlers.ask_user_event_handler import AskUserEventHandler
 from event_handlers.base_event_handler import ActionOrHandler
 import color
+import ui_theme
 from actions import DropItem, EquipAction
 from entity import Item
 
@@ -26,10 +27,7 @@ class InventoryEventHandler(AskUserEventHandler):
         self.selected_index = 0  # Track the currently selected item
 
     def on_render(self, console: tcod.console.Console) -> None:
-        """Render an inventory menu, which displays the items in the inventory, and the letter to select them.
-        Will move to a different position based on where the player is located, so the player can always see where
-        they are.
-        """
+        """Render a framed inventory list and item description panel."""
         super().on_render(console)
         number_of_items_in_inventory = len(self.engine.player.inventory.items)
 
@@ -37,30 +35,34 @@ class InventoryEventHandler(AskUserEventHandler):
         width = console.width - 6
         x = 3
         y = 3
-        
-        description_x = (width // 3) + 5
 
-        console.draw_frame(
+        left_width = 32
+        right_x = x + left_width
+        right_width = width - left_width
+
+        ui_theme.draw_panel(
+            console,
             x=x,
             y=y,
-            width=description_x,
+            width=left_width,
             height=height // 3,
             title=self.TITLE,
-            clear=True,
-            fg=(255, 255, 255),
-            bg=(0, 0, 0),
+            border_color=color.ui_border_bright,
+            title_color=color.ui_accent_bright,
+            bg=color.ui_panel,
         )
-        
-        # Draw smaller frame for item description
-        console.draw_frame(
-            x=x + description_x,
+
+        # Draw a larger panel for the item description.
+        ui_theme.draw_panel(
+            console,
+            x=right_x,
             y=y,
-            width=width //  3 * 2,
+            width=right_width,
             height=height,
             title="Description",
-            clear=True,
-            fg=(255, 255, 255),
-            bg=(0, 0, 0),
+            border_color=color.ui_border_bright,
+            title_color=color.ui_accent_bright,
+            bg=color.ui_panel,
         )
 
         if number_of_items_in_inventory > 0:
@@ -69,43 +71,120 @@ class InventoryEventHandler(AskUserEventHandler):
             for item in self.engine.player.inventory.items:
                 item_name = item.name
                 if item_name in item_counts:
-                    item_counts[item_name]['count'] += 1
+                    item_counts[item_name]["count"] += 1
                 else:
-                    item_counts[item_name] = {'count': 1, 'item': item}
+                    item_counts[item_name] = {"count": 1, "item": item}
 
+            selected_item = None
             for i, (item_name, item_info) in enumerate(item_counts.items()):
-                item = item_info['item']
+                item = item_info["item"]
                 item_key = chr(ord("a") + i)
                 is_equipped = self.engine.player.equipment.item_is_equipped(item)
-                is_ammo = item.equippable and item.equippable.equipment_type == EquipmentType.AMMO
-                item_string = f"({item_key}) {item_name} (x{item_info['count']})"
+                is_ammo = (
+                    item.equippable
+                    and item.equippable.equipment_type == EquipmentType.AMMO
+                )
+                suffix = f"{item_name} (x{item_info['count']})"
 
                 if is_ammo:
                     ammo = item.equippable
                     if isinstance(ammo, Ammo):  # Type check to satisfy mypy
                         ammo_amount = ammo.amount
-                        item_string = f"{item_string} ({ammo_amount})"
+                        suffix = f"{suffix} ({ammo_amount})"
 
                 if is_equipped:
-                    item_string = f"{item_string} (E)"
+                    suffix = f"{suffix} (E)"
 
-                # Highlight the selected item
-                if i == self.selected_index:
-                    console.print(x + 1, y + i + 1, item_string, fg=color.white, bg=color.blue)
+                row_y = y + i + 1
+                is_selected = i == self.selected_index
+
+                if is_selected:
+                    selected_item = item
+                    console.draw_rect(
+                        x + 1,
+                        row_y,
+                        left_width - 2,
+                        1,
+                        ch=ord(" "),
+                        bg=color.ui_selection_bg,
+                    )
+                    console.print(
+                        x + 1,
+                        row_y,
+                        "»",
+                        fg=color.ui_accent_bright,
+                        bg=color.ui_selection_bg,
+                    )
+                    fg_text = color.ui_selection_fg
                 else:
-                    console.print(x + 1, y + i + 1, item_string)
+                    fg_text = color.ui_text
 
-                # Display item description on the right side
-                if i == self.selected_index and item.description:
-                    desc_x = description_x + 5
-                    desc_y = y + 1
-                    max_desc_width = width // 2 - 2
-                    wrapped_description = textwrap.wrap(item.description, width=max_desc_width)
+                prefix = f"({item_key}) "
+                max_name_len = left_width - 3 - len(prefix) - 2
+                if len(suffix) > max_name_len:
+                    suffix = suffix[: max(1, max_name_len)]
+                console.print(
+                    x + 2,
+                    row_y,
+                    prefix,
+                    fg=color.ui_muted if not is_selected else fg_text,
+                    bg=color.ui_selection_bg if is_selected else None,
+                )
+                glyph_x = x + 2 + len(prefix)
+                console.print(
+                    glyph_x,
+                    row_y,
+                    item.char,
+                    fg=item.color,
+                    bg=color.ui_selection_bg if is_selected else None,
+                )
+                console.print(
+                    glyph_x + 2,
+                    row_y,
+                    suffix,
+                    fg=fg_text,
+                    bg=color.ui_selection_bg if is_selected else None,
+                )
+
+            if selected_item is not None:
+                desc_x = right_x + 2
+                desc_y = y + 2
+                max_desc_width = right_width - 4
+                console.print(
+                    desc_x,
+                    y + 1,
+                    selected_item.name,
+                    fg=color.ui_accent_bright,
+                )
+                if selected_item.description:
+                    wrapped_description = textwrap.wrap(
+                        selected_item.description, width=max_desc_width
+                    )
                     for j, line in enumerate(wrapped_description):
                         if desc_y + j < y + height - 1:
-                            console.print(desc_x, desc_y + j, line)
+                            console.print(desc_x, desc_y + j, line, fg=color.ui_text)
         else:
-            console.print(x + 1, y + 1, "(Empty)")
+            console.draw_rect(
+                x + 1,
+                y + 1,
+                left_width - 2,
+                1,
+                ch=ord(" "),
+                bg=color.ui_panel,
+            )
+            console.print(
+                x + 2, y + 1, "(Empty)", fg=color.ui_muted
+            )
+            console.print(
+                right_x + 2, y + 2, "Your pack is empty.", fg=color.ui_muted
+            )
+
+        console.print(
+            right_x + 2,
+            y + height - 2,
+            "Enter: use / equip    Esc: close",
+            fg=color.ui_muted,
+        )
 
     def ev_keydown(self, event: tcod.event.KeyDown) -> Optional[ActionOrHandler]:
         player = self.engine.player
@@ -128,7 +207,7 @@ class InventoryEventHandler(AskUserEventHandler):
             if self.selected_index < len(player.inventory.items) - 1:
                 self.selected_index += 1
             return None
-        elif key in (tcod.event.KeySym.RETURN, tcod.event.KeySym,K_KP_ENTER):
+        elif key in (tcod.event.KeySym.RETURN, tcod.event.KeySym, K_KP_ENTER):
             return self.on_item_selected(player.inventory.items[self.selected_index])
 
         return super().ev_keydown(event)
